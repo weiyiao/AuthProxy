@@ -1,0 +1,45 @@
+# Build artifacts (.NET)
+bin/
+obj/
+publish/
+AuthProxy.exe
+
+# Local credentials & secrets
+credentials.json
+*.env
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Temporary scratch & debug logs
+.agents/scratch/*
+!.agents/scratch/.gitkeep
+!.agents/scratch/README.md
+*.tmp
+*.temp
+*~
+
+# Intermediate extracted assemblies cache (reproducible via scripts)
+.agents/experiments/*/extracted/*.dll
+.agents/experiments/*/extracted/EmbeddedAssembly_*
+!.agents/experiments/*/extracted/README.md
+
+# IDE specific files
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+.idea/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# Windows crash dumps & trace
+*.dmp
+*.etl
