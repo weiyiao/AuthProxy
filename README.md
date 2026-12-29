@@ -34,8 +34,8 @@
 
 編譯好的單一執行檔**不納入 Git 版控**，請直接至 GitHub Releases 下載：
 
-- **最新版本**：[v1.1.0 - AuthProxy (.NET 11 / C# 15, win-x86)](https://github.com/weiyiao/AuthProxy/releases/tag/v1.1.0)
-- **壓縮檔**：`AuthProxy-v1.1.0-win-x86.zip`（31.69 MB，內含自包含單一執行檔 `AuthProxy.exe`）
+- **最新版本**：[v1.2.0 - AuthProxy (.NET 11 / C# 15, win-x86)](https://github.com/weiyiao/AuthProxy/releases/tag/v1.2.0)
+- **壓縮檔**：`AuthProxy-v1.2.0-win-x86.zip`（31.69 MB，內含自包含單一執行檔 `AuthProxy.exe`）
 - **使用方式**：解壓縮後直接執行 `AuthProxy.exe`，並將需要代理的應用程式指向 `http://127.0.0.1:3128`。
 
 ---
