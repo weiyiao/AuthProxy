@@ -2,6 +2,14 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
+internal enum ProxyAuthCheckStatus
+{
+	Valid,
+	InvalidCredentials,
+	Unreachable,
+	OtherError
+}
+
 internal sealed class ProxyServer(
 	string listenHost,
 	int listenPort,
@@ -9,7 +17,50 @@ internal sealed class ProxyServer(
 	int upstreamPort,
 	string authHeaderValue)
 {
+	private const string VerifyProbeTarget = "www.google.com:443";
 	private long _connectionCounter;
+
+	public static async Task<(ProxyAuthCheckStatus Status, string Detail)> VerifyUpstreamAuthAsync(
+		string upstreamHost,
+		int upstreamPort,
+		string authHeaderValue,
+		int timeoutSeconds = 5)
+	{
+		using CancellationTokenSource cts = new(TimeSpan.FromSeconds(timeoutSeconds));
+		try
+		{
+			using TcpClient upstream = new();
+			await upstream.ConnectAsync(upstreamHost, upstreamPort, cts.Token);
+			using NetworkStream stream = upstream.GetStream();
+
+			string probe = $"CONNECT {VerifyProbeTarget} HTTP/1.1\r\nHost: {VerifyProbeTarget}\r\nProxy-Authorization: {authHeaderValue}\r\nProxy-Connection: Close\r\n\r\n";
+			await stream.WriteAsync(Encoding.ASCII.GetBytes(probe), cts.Token);
+
+			byte[]? rawResponse = await HttpHelper.ReadHeaderBytesAsync(stream).WaitAsync(cts.Token);
+			if (rawResponse is null)
+			{
+				return (ProxyAuthCheckStatus.Unreachable, "上游代理未回傳任何回應。");
+			}
+
+			string statusLine = Encoding.ASCII.GetString(rawResponse).Split("\r\n", 2)[0];
+			return statusLine.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries) switch
+			{
+				[var proto, "200", ..] when proto.StartsWith("HTTP/", StringComparison.OrdinalIgnoreCase)
+					=> (ProxyAuthCheckStatus.Valid, statusLine),
+				[var proto, "407", ..] when proto.StartsWith("HTTP/", StringComparison.OrdinalIgnoreCase)
+					=> (ProxyAuthCheckStatus.InvalidCredentials, statusLine),
+				_ => (ProxyAuthCheckStatus.OtherError, statusLine)
+			};
+		}
+		catch (OperationCanceledException)
+		{
+			return (ProxyAuthCheckStatus.Unreachable, $"連線逾時（超過 {timeoutSeconds} 秒）。");
+		}
+		catch (Exception ex)
+		{
+			return (ProxyAuthCheckStatus.Unreachable, ex.Message);
+		}
+	}
 
 	public async Task RunAsync()
 	{
