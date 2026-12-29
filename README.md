@@ -1,4 +1,4 @@
-# 🛠️ AutoProxy (`Auth-Proxy`)
+# 🛠️ AuthProxy (`Auth-Proxy`)
 
 本專案為本機代理認證轉發工具 **Auth-Proxy**，使用 **C# 15 / .NET 11** 撰寫。
 
@@ -34,7 +34,7 @@
 
 編譯好的單一執行檔**不納入 Git 版控**，請直接至 GitHub Releases 下載：
 
-- **最新版本**：[v1.1.0 - AuthProxy (.NET 11 / C# 15, win-x86)](https://github.com/weiyiao/AutoProxy/releases/tag/v1.1.0)
+- **最新版本**：[v1.1.0 - AuthProxy (.NET 11 / C# 15, win-x86)](https://github.com/weiyiao/AuthProxy/releases/tag/v1.1.0)
 - **壓縮檔**：`AuthProxy-v1.1.0-win-x86.zip`（31.69 MB，內含自包含單一執行檔 `AuthProxy.exe`）
 - **使用方式**：解壓縮後直接執行 `AuthProxy.exe`，並將需要代理的應用程式指向 `http://127.0.0.1:3128`。
 
@@ -119,7 +119,7 @@ try {
 ## 📁 專案目錄結構
 
 ```text
-AutoProxy/
+AuthProxy/
 ├── README.md                        # 專案總覽與使用說明（本文件）
 ├── AGENTS.md                        # AI 代理人與專案開發核心規範
 ├── .gitignore                       # 排除建置產物、release/、AuthProxy.exe、credentials.json 等
