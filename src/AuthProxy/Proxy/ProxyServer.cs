@@ -1,49 +1,33 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 
-internal sealed class ProxyServer
+internal sealed class ProxyServer(
+	string listenHost,
+	int listenPort,
+	string upstreamHost,
+	int upstreamPort,
+	string authHeaderValue)
 {
-	private readonly string _listenHost;
-	private readonly int _listenPort;
-	private readonly string _upstreamHost;
-	private readonly int _upstreamPort;
-	private readonly string _authHeaderValue;
 	private long _connectionCounter;
-
-	public ProxyServer(string listenHost, int listenPort, string upstreamHost, int upstreamPort, string authHeaderValue)
-	{
-		_listenHost = listenHost;
-		_listenPort = listenPort;
-		_upstreamHost = upstreamHost;
-		_upstreamPort = upstreamPort;
-		_authHeaderValue = authHeaderValue;
-	}
 
 	public async Task RunAsync()
 	{
-		TcpListener listener = new TcpListener(IPAddress.Parse(_listenHost), _listenPort);
+		TcpListener listener = new(IPAddress.Parse(listenHost), listenPort);
 		listener.Start();
-		Console.WriteLine($"Auth-Proxy 已啟動，監聽 http://{_listenHost}:{_listenPort}");
-		Console.WriteLine($"上游代理：{_upstreamHost}:{_upstreamPort}");
+		Console.WriteLine($"Auth-Proxy 已啟動，監聽 http://{listenHost}:{listenPort}");
+		Console.WriteLine($"上游代理：{upstreamHost}:{upstreamPort}");
 
 		while (true)
 		{
 			TcpClient client = await listener.AcceptTcpClientAsync();
-			long connectionId = Interlocked.Increment(ref _connectionCounter);
-			_ = HandleClientAsync(client, connectionId);
+			_ = HandleClientAsync(client, Interlocked.Increment(ref _connectionCounter));
 		}
 	}
 
 	private async Task HandleClientAsync(TcpClient client, long connectionId)
 	{
-		string remote = client.Client.RemoteEndPoint?.ToString() ?? "未知";
-		LogTraffic($"#{connectionId} 連線建立 <- {remote}");
+		LogTraffic($"#{connectionId} 連線建立 <- {client.Client.RemoteEndPoint?.ToString() ?? "未知"}");
 		TrafficStats.ConnectionOpened();
 
 		try
@@ -51,14 +35,8 @@ internal sealed class ProxyServer
 			using (client)
 			using (NetworkStream clientStream = client.GetStream())
 			{
-				while (true)
+				while (await HttpHelper.ReadHeaderBytesAsync(clientStream) is { } rawHeaders)
 				{
-					byte[]? rawHeaders = await HttpHelper.ReadHeaderBytesAsync(clientStream);
-					if (rawHeaders == null)
-					{
-						break;
-					}
-
 					string[] lines = Encoding.ASCII.GetString(rawHeaders).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 					if (lines.Length == 0)
 					{
@@ -102,21 +80,17 @@ internal sealed class ProxyServer
 		List<(string Name, string Value)> headers,
 		long connectionId)
 	{
-		using TcpClient upstream = new TcpClient();
-		await upstream.ConnectAsync(_upstreamHost, _upstreamPort);
+		using TcpClient upstream = new();
+		await upstream.ConnectAsync(upstreamHost, upstreamPort);
 		using NetworkStream upstreamStream = upstream.GetStream();
 
-		StringBuilder sb = new StringBuilder();
-		sb.Append("CONNECT ").Append(target).Append(' ').Append(version).Append("\r\n");
-		sb.Append("Host: ").Append(target).Append("\r\n");
+		StringBuilder sb = new();
+		sb.Append($"CONNECT {target} {version}\r\nHost: {target}\r\n");
 		HttpHelper.AppendPassthroughHeaders(sb, headers);
-		sb.Append("Proxy-Authorization: ").Append(_authHeaderValue).Append("\r\n");
-		sb.Append("Proxy-Connection: Keep-Alive\r\n\r\n");
-
+		sb.Append($"Proxy-Authorization: {authHeaderValue}\r\nProxy-Connection: Keep-Alive\r\n\r\n");
 		await upstreamStream.WriteAsync(Encoding.ASCII.GetBytes(sb.ToString()));
 
-		byte[]? responseHeaders = await HttpHelper.ReadHeaderBytesAsync(upstreamStream);
-		if (responseHeaders == null)
+		if (await HttpHelper.ReadHeaderBytesAsync(upstreamStream) is not { } responseHeaders)
 		{
 			return;
 		}
@@ -130,12 +104,12 @@ internal sealed class ProxyServer
 		}
 
 		LogTraffic($"#{connectionId} 通道建立 {target}");
-		ByteCounter upload = new ByteCounter();
-		ByteCounter download = new ByteCounter();
+		ByteCounter upload = new();
+		ByteCounter download = new();
 
-		Task upTask = StreamCopier.CopyWithProgressAsync(clientStream, upstreamStream, upload, connectionId, target, isUpload: true, upstream.Client, LogTraffic);
-		Task downTask = StreamCopier.CopyWithProgressAsync(upstreamStream, clientStream, download, connectionId, target, isUpload: false, client.Client, LogTraffic);
-		await Task.WhenAll(upTask, downTask);
+		await Task.WhenAll(
+			StreamCopier.CopyWithProgressAsync(clientStream, upstreamStream, upload, connectionId, target, isUpload: true, upstream.Client, LogTraffic),
+			StreamCopier.CopyWithProgressAsync(upstreamStream, clientStream, download, connectionId, target, isUpload: false, client.Client, LogTraffic));
 
 		LogTraffic($"#{connectionId} 通道關閉 {target}（上傳 {upload.Total} bytes，下載 {download.Total} bytes）");
 	}
@@ -148,30 +122,19 @@ internal sealed class ProxyServer
 		List<(string Name, string Value)> headers,
 		long connectionId)
 	{
-		using TcpClient upstream = new TcpClient();
-		await upstream.ConnectAsync(_upstreamHost, _upstreamPort);
+		using TcpClient upstream = new();
+		await upstream.ConnectAsync(upstreamHost, upstreamPort);
 		using NetworkStream upstreamStream = upstream.GetStream();
 
-		StringBuilder sb = new StringBuilder();
-		sb.Append(method).Append(' ').Append(target).Append(' ').Append(version).Append("\r\n");
+		StringBuilder sb = new();
+		sb.Append($"{method} {target} {version}\r\n");
 		HttpHelper.AppendPassthroughHeaders(sb, headers);
-		sb.Append("Proxy-Authorization: ").Append(_authHeaderValue).Append("\r\n\r\n");
-
+		sb.Append($"Proxy-Authorization: {authHeaderValue}\r\n\r\n");
 		await upstreamStream.WriteAsync(Encoding.ASCII.GetBytes(sb.ToString()));
 
-		string? reqTransferEncoding = HttpHelper.GetHeader(headers, "Transfer-Encoding");
-		string? reqContentLength = HttpHelper.GetHeader(headers, "Content-Length");
-		if (reqTransferEncoding?.Contains("chunked", StringComparison.OrdinalIgnoreCase) == true)
-		{
-			await StreamCopier.CopyChunkedBodyAsync(clientStream, upstreamStream, isUpload: true);
-		}
-		else if (long.TryParse(reqContentLength, out long reqLen) && reqLen > 0)
-		{
-			await StreamCopier.CopyExactAsync(clientStream, upstreamStream, reqLen, isUpload: true);
-		}
+		await ForwardBodyAsync(clientStream, upstreamStream, headers, isUpload: true);
 
-		byte[]? rawResponseHeaders = await HttpHelper.ReadHeaderBytesAsync(upstreamStream);
-		if (rawResponseHeaders == null)
+		if (await HttpHelper.ReadHeaderBytesAsync(upstreamStream) is not { } rawResponseHeaders)
 		{
 			LogTraffic($"#{connectionId} {method} {target} 上游無回應");
 			return false;
@@ -180,20 +143,9 @@ internal sealed class ProxyServer
 		await clientStream.WriteAsync(rawResponseHeaders);
 		string[] respLines = Encoding.ASCII.GetString(rawResponseHeaders).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
 		var respHeaders = HttpHelper.ParseHeaderLines(respLines.Skip(1));
-		string statusLine = respLines.Length > 0 ? respLines[0] : string.Empty;
-		LogTraffic($"#{connectionId} {method} {target} -> {statusLine}");
+		LogTraffic($"#{connectionId} {method} {target} -> {respLines.ElementAtOrDefault(0)}");
 
-		string? respTransferEncoding = HttpHelper.GetHeader(respHeaders, "Transfer-Encoding");
-		string? respContentLength = HttpHelper.GetHeader(respHeaders, "Content-Length");
-		if (respTransferEncoding?.Contains("chunked", StringComparison.OrdinalIgnoreCase) == true)
-		{
-			await StreamCopier.CopyChunkedBodyAsync(upstreamStream, clientStream, isUpload: false);
-		}
-		else if (long.TryParse(respContentLength, out long respLen) && respLen > 0)
-		{
-			await StreamCopier.CopyExactAsync(upstreamStream, clientStream, respLen, isUpload: false);
-		}
-		else
+		if (!await ForwardBodyAsync(upstreamStream, clientStream, respHeaders, isUpload: false))
 		{
 			await StreamCopier.CopyToEndAsync(upstreamStream, clientStream, isUpload: false);
 			return false;
@@ -204,9 +156,23 @@ internal sealed class ProxyServer
 		bool clientClose = string.Equals(clientConn, "close", StringComparison.OrdinalIgnoreCase) ||
 			(string.Equals(version, "HTTP/1.0", StringComparison.OrdinalIgnoreCase) &&
 			 !string.Equals(clientConn, "keep-alive", StringComparison.OrdinalIgnoreCase));
-		bool serverClose = string.Equals(serverConn, "close", StringComparison.OrdinalIgnoreCase);
 
-		return !clientClose && !serverClose;
+		return !clientClose && !string.Equals(serverConn, "close", StringComparison.OrdinalIgnoreCase);
+	}
+
+	private static async Task<bool> ForwardBodyAsync(Stream source, Stream destination, List<(string Name, string Value)> headers, bool isUpload)
+	{
+		if (HttpHelper.GetHeader(headers, "Transfer-Encoding")?.Contains("chunked", StringComparison.OrdinalIgnoreCase) == true)
+		{
+			await StreamCopier.CopyChunkedBodyAsync(source, destination, isUpload);
+			return true;
+		}
+		if (long.TryParse(HttpHelper.GetHeader(headers, "Content-Length"), out long length) && length > 0)
+		{
+			await StreamCopier.CopyExactAsync(source, destination, length, isUpload);
+			return true;
+		}
+		return false;
 	}
 
 	private static void LogTraffic(string message)

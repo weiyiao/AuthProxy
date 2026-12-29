@@ -1,18 +1,13 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text;
-using System.Threading.Tasks;
 
 internal static class HttpHelper
 {
 	private const int MaxHeaderBytes = 64 * 1024;
-	private static readonly byte[] HeaderTerminator = "\r\n\r\n"u8.ToArray();
+	private static ReadOnlySpan<byte> HeaderTerminator => "\r\n\r\n"u8;
 
 	public static async Task<byte[]?> ReadHeaderBytesAsync(Stream stream)
 	{
-		using MemoryStream buffer = new MemoryStream();
+		using MemoryStream buffer = new();
 		byte[] single = new byte[1];
 		int matchCount = 0;
 
@@ -42,7 +37,7 @@ internal static class HttpHelper
 
 	public static async Task<string> ReadLineAsync(Stream stream)
 	{
-		StringBuilder sb = new StringBuilder();
+		StringBuilder sb = new();
 		byte[] single = new byte[1];
 
 		while (await stream.ReadAsync(single) != 0)
@@ -60,25 +55,21 @@ internal static class HttpHelper
 		return sb.ToString();
 	}
 
-	public static (string Method, string Target, string Version) ParseRequestLine(string line)
-	{
-		string[] parts = line.Split(' ', 3);
-		if (parts.Length != 3)
+	public static (string Method, string Target, string Version) ParseRequestLine(string line) =>
+		line.Split(' ', 3) switch
 		{
-			return (parts.ElementAtOrDefault(0) ?? string.Empty, parts.ElementAtOrDefault(1) ?? string.Empty, "HTTP/1.1");
-		}
-		return (parts[0], parts[1], parts[2]);
-	}
+			[var method, var target, var version] => (method, target, version),
+			var parts => (parts.ElementAtOrDefault(0) ?? string.Empty, parts.ElementAtOrDefault(1) ?? string.Empty, "HTTP/1.1")
+		};
 
 	public static List<(string Name, string Value)> ParseHeaderLines(IEnumerable<string> lines)
 	{
-		List<(string, string)> result = new List<(string, string)>();
+		List<(string, string)> result = [];
 		foreach (string line in lines)
 		{
-			int colonIndex = line.IndexOf(':');
-			if (colonIndex >= 0)
+			if (line.IndexOf(':') is >= 0 and int idx)
 			{
-				result.Add((line[..colonIndex].Trim(), line[(colonIndex + 1)..].Trim()));
+				result.Add((line[..idx].Trim(), line[(idx + 1)..].Trim()));
 			}
 		}
 		return result;
@@ -103,16 +94,12 @@ internal static class HttpHelper
 			if (!string.Equals(name, "Proxy-Authorization", StringComparison.OrdinalIgnoreCase) &&
 				!string.Equals(name, "Proxy-Connection", StringComparison.OrdinalIgnoreCase))
 			{
-				sb.Append(name).Append(": ").Append(value).Append("\r\n");
+				sb.Append($"{name}: {value}\r\n");
 			}
 		}
 	}
 
-	public static bool IsSuccessStatusLine(string statusLine)
-	{
-		string[] parts = statusLine.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
-		return parts.Length >= 2 &&
-			parts[0].StartsWith("HTTP/", StringComparison.OrdinalIgnoreCase) &&
-			parts[1] == "200";
-	}
+	public static bool IsSuccessStatusLine(string statusLine) =>
+		statusLine.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries) is [var proto, "200", ..] &&
+		proto.StartsWith("HTTP/", StringComparison.OrdinalIgnoreCase);
 }

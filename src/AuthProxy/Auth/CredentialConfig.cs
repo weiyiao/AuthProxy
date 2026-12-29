@@ -1,8 +1,4 @@
-internal sealed class CredentialConfig
-{
-	public string? Username { get; set; }
-
-	public string? EncryptedPassword { get; set; }
-
-	public string? Password { get; set; }
-}
+internal sealed record CredentialConfig(
+	string? Username = null,
+	string? EncryptedPassword = null,
+	string? Password = null);

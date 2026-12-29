@@ -1,9 +1,6 @@
-using System;
 using System.Buffers;
-using System.IO;
 using System.Net.Sockets;
 using System.Text;
-using System.Threading.Tasks;
 
 internal static class StreamCopier
 {
@@ -13,18 +10,16 @@ internal static class StreamCopier
 	public static async Task CopyExactAsync(Stream source, Stream destination, long count, bool isUpload = true)
 	{
 		byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
-		long remaining = count;
 		try
 		{
-			while (remaining > 0)
+			for (long remaining = count; remaining > 0;)
 			{
-				int toRead = (int)Math.Min(buffer.Length, remaining);
-				int read = await source.ReadAsync(buffer.AsMemory(0, toRead));
+				int read = await source.ReadAsync(buffer.AsMemory(..(int)Math.Min(buffer.Length, remaining)));
 				if (read == 0)
 				{
 					break;
 				}
-				await destination.WriteAsync(buffer.AsMemory(0, read));
+				await destination.WriteAsync(buffer.AsMemory(..read));
 				TrafficStats.AddBytes(isUpload, read);
 				remaining -= read;
 			}
@@ -40,14 +35,9 @@ internal static class StreamCopier
 		byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
 		try
 		{
-			while (true)
+			while (await source.ReadAsync(buffer) is > 0 and int read)
 			{
-				int read = await source.ReadAsync(buffer);
-				if (read <= 0)
-				{
-					break;
-				}
-				await destination.WriteAsync(buffer.AsMemory(0, read));
+				await destination.WriteAsync(buffer.AsMemory(..read));
 				TrafficStats.AddBytes(isUpload, read);
 			}
 		}
@@ -62,7 +52,7 @@ internal static class StreamCopier
 		while (true)
 		{
 			string sizeLine = await HttpHelper.ReadLineAsync(source);
-			await destination.WriteAsync(Encoding.ASCII.GetBytes(sizeLine + "\r\n"));
+			await destination.WriteAsync(Encoding.ASCII.GetBytes($"{sizeLine}\r\n"));
 
 			int chunkSize = Convert.ToInt32(sizeLine.Split(';', 2)[0].Trim(), 16);
 			if (chunkSize == 0)
@@ -72,13 +62,13 @@ internal static class StreamCopier
 
 			await CopyExactAsync(source, destination, chunkSize, isUpload);
 			string trailing = await HttpHelper.ReadLineAsync(source);
-			await destination.WriteAsync(Encoding.ASCII.GetBytes(trailing + "\r\n"));
+			await destination.WriteAsync(Encoding.ASCII.GetBytes($"{trailing}\r\n"));
 		}
 
 		string trailer;
 		while ((trailer = await HttpHelper.ReadLineAsync(source)).Length > 0)
 		{
-			await destination.WriteAsync(Encoding.ASCII.GetBytes(trailer + "\r\n"));
+			await destination.WriteAsync(Encoding.ASCII.GetBytes($"{trailer}\r\n"));
 		}
 		await destination.WriteAsync("\r\n"u8.ToArray());
 	}
@@ -98,14 +88,9 @@ internal static class StreamCopier
 		long lastReported = 0L;
 		try
 		{
-			while (true)
+			while (await source.ReadAsync(buffer) is > 0 and int read)
 			{
-				int read = await source.ReadAsync(buffer);
-				if (read <= 0)
-				{
-					break;
-				}
-				await destination.WriteAsync(buffer.AsMemory(0, read));
+				await destination.WriteAsync(buffer.AsMemory(..read));
 				counter.Total += read;
 				TrafficStats.AddBytes(isUpload, read);
 
