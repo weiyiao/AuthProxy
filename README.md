@@ -169,3 +169,10 @@ dotnet publish src/AuthProxy/AuthProxy.csproj -c Release -r win-x86 --self-conta
 - **不追蹤建置產物**：`bin/`、`obj/`、`publish/`、`release/` 與根目錄 `AuthProxy.exe` 皆已列入 `.gitignore`；正式執行檔統一發布至 GitHub Releases。
 - **不追蹤機密資訊**：`credentials.json` 與 `*.env` 皆已列入 `.gitignore`。
 - **開發規範**：本專案遵循 [AGENTS.md](./AGENTS.md) 中的各項工程與文件排版規範。
+
+---
+
+## 📚 延伸閱讀
+
+- [Windows AI 開發工具透過 AuthProxy 設定指南](docs/windows-ai-cli-proxy-setup.md)（Claude Code、GitHub Copilot、Codex CLI、Antigravity CLI）
+- [上層 Proxy 認證機制與密碼特殊符號說明](docs/upstream-proxy-auth.md)
