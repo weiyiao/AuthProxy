@@ -50,9 +50,13 @@
 | **2** | **`credentials.json`** | 讀取執行檔同目錄的 `credentials.json`（優先解密 `EncryptedPassword`，向下相容舊版 `Password` 欄位）。 |
 | **3** | **互動式輸入** | 提示輸入帳號與密碼（密碼輸入**完全不顯示任何字元**，支援 Backspace 刪除）。 |
 
-### Windows DPAPI 加密儲存範例
+### ⚠️ 將密碼寫入 `credentials.json` 時必須加密
 
-手動輸入完成後，程式會詢問是否將帳號與加密密碼儲存至 `credentials.json`（輸入 `Y`）：
+> [!WARNING]
+> 請勿在 `credentials.json` 中使用明文 `Password` 欄位（該欄位僅為向下相容保留）。
+> 所有寫入設定檔的密碼**務必使用 `EncryptedPassword` 欄位以 Windows DPAPI 加密**。
+
+加密格式範例：
 
 ```json
 {
@@ -62,8 +66,52 @@
 }
 ```
 
+### 如何加密並產生 `credentials.json`
+
+#### 方法一：透過 `AuthProxy.exe` 自動產生（最推薦）
+
+1. 直接執行 `AuthProxy.exe`。
+2. 依序輸入代理帳號與密碼（密碼輸入過程**完全不顯示任何字元**）。
+3. 出現提示 `是否將帳號與加密密碼（Windows DPAPI）儲存至 credentials.json? (Y/N)：` 時輸入 **`Y`**。
+4. 程式會自動在執行檔同目錄產生已加密的 `credentials.json`。
+
+#### 方法二：使用 Windows PowerShell 手動產生
+
+若想在不啟動代理的情況下預先產生 `credentials.json`，可於 PowerShell（在 `AuthProxy.exe` 所在目錄）執行以下指令：
+
+```powershell
+# 1. 安全輸入帳號與密碼（密碼輸入不回顯）
+$user   = Read-Host "Enter proxy username"
+$secure = Read-Host "Enter proxy password" -AsSecureString
+
+# 2. 轉為 UTF-8 位元組並以 Windows DPAPI (CurrentUser) 加密
+$bstr  = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+try {
+    $plain     = [Text.Encoding]::UTF8.GetBytes([Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr))
+    $encrypted = [Security.Cryptography.ProtectedData]::Protect(
+        $plain,
+        $null,
+        [Security.Cryptography.DataProtectionScope]::CurrentUser
+    )
+    $cipherBase64 = [Convert]::ToBase64String($encrypted)
+} finally {
+    if ($plain) { [Array]::Clear($plain, 0, $plain.Length) }
+    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+}
+
+# 3. 輸出 credentials.json
+@{
+    Username          = $user
+    EncryptedPassword = $cipherBase64
+} | ConvertTo-Json | Set-Content -Path ".\credentials.json" -Encoding UTF8
+```
+
+> [!NOTE]
+> 在 **Windows PowerShell 5.1** 若提示找不到 `[Security.Cryptography.ProtectedData]`，請在執行前先補一行：
+> `Add-Type -AssemblyName System.Security`
+
 > [!IMPORTANT]
-> `EncryptedPassword` 使用 **Windows DPAPI (`CurrentUser`)** 加密，僅限**同一台電腦、同一個 Windows 帳號**可解密。
+> `EncryptedPassword` 使用 **Windows DPAPI (`CurrentUser`)** 加密，僅限**同一台電腦、同一個 Windows 帳號**可解密；若更換電腦或帳號，請重新執行上述步驟產生。
 > `credentials.json` 已加入 `.gitignore`，請勿將個人憑證提交至 Git。
 
 ---
