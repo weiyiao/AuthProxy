@@ -1,45 +1,39 @@
-# 🔧 AuthProxy 還原原始碼專案
+# 🔧 AuthProxy 原始碼專案
 
-本目錄是由 `AuthProxy.exe`（解包出之 `AuthProxy.dll`）反編譯還原、最佳化並依功能分目錄整理後的 **.NET 10 (C#)** 可編譯專案。
-
----
-
-## 📁 目錄結構
-
-```text
-src/AuthProxy/
-├── Program.cs                  # 程式入口：顯示標題、載入憑證、啟動伺服器
-├── AuthProxy.csproj            # .NET 10 主控台專案檔（net10.0、x86、Nullable）
-├── Properties/
-│   └── AssemblyInfo.cs         # 組件版本與名稱屬性
-├── Proxy/                      # 代理伺服器核心
-│   ├── ProxyServer.cs          # TCP 監聽、HTTPS CONNECT 隧道、HTTP 轉發
-│   └── StreamCopier.cs         # ArrayPool 串流搬運、定長／Chunked 傳輸
-├── Http/                       # HTTP 協定與標頭解析
-│   └── HttpHelper.cs           # 標頭／行讀取（含 64KB 上限）、解析與狀態驗證
-├── Auth/                       # 憑證載入與設定模型
-│   ├── CredentialProvider.cs   # 環境變數 → credentials.json → 遮罩密碼輸入
-│   └── CredentialConfig.cs     # credentials.json 資料模型
-└── Diagnostics/                # 流量統計與計數
-    ├── TrafficStats.cs         # 作用中連線與上下傳累計流量（150ms 節流）
-    └── ByteCounter.cs          # 單一通道位元組計數器
-```
+本目錄為 **Auth-Proxy** 的 **.NET 10 (C#)** 可編譯主控台專案，已依職責拆分為多個獨立模組並加入安全強化。
 
 ---
 
-## ⚙️ 建置指令
+## 📁 模組結構
+
+| 檔案 | 職責說明 |
+| :--- | :--- |
+| `AuthProxy.csproj` | 專案檔（`net10.0`、`PlatformTarget=x86`、`Nullable=enable`、`LangVersion=14.0`），相依 `System.Security.Cryptography.ProtectedData`。 |
+| `Program.cs` | 程式入口：定義監聽位址（`127.0.0.1:3128`）與上游代理（`192.168.1.2:80`）、載入憑證並啟動 `ProxyServer`。 |
+| `Properties/AssemblyInfo.cs` | 組件名稱與版本屬性。 |
+| `Auth/CredentialConfig.cs` | `credentials.json` 模型（`Username`、`EncryptedPassword`、舊版相容 `Password`）。 |
+| `Auth/CredentialProvider.cs` | 憑證載入（環境變數 → `credentials.json` → **不回顯密碼輸入**）、Windows DPAPI 加解密與 `ZeroMemory` 清除。 |
+| `Proxy/ProxyServer.cs` | TCP 監聽、HTTPS `CONNECT` 雙向隧道建立、HTTP 轉發與 Keep-Alive 判斷。 |
+| `Proxy/StreamCopier.cs` | 使用 `ArrayPool<byte>.Shared` 搬運串流，支援定長、Chunked 與流量進度回報。 |
+| `Http/HttpHelper.cs` | HTTP 標頭讀取（含 64 KB 上限）、請求行與標頭解析、過濾 `Proxy-Authorization`／`Proxy-Connection`。 |
+| `Diagnostics/TrafficStats.cs` | 作用中連線數與上下傳累計流量統計（150ms 節流更新）。 |
+| `Diagnostics/ByteCounter.cs` | 單一通道的位元組計數器。 |
+
+---
+
+## ⚙️ 建置與發布指令
 
 ```powershell
 # Release 編譯
 dotnet build -c Release
 
-# 發布為與原版相同的 win-x86 單一執行檔
-dotnet publish -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true
+# 發布為 win-x86 自包含單一執行檔（輸出至根目錄 release/）
+dotnet publish -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o ..\..\release
 ```
 
 ---
 
-## 📌 與先前實驗報告的差異修正
+## 📌 預設端點
 
-- **實際上游代理埠號為 `192.168.1.2:80`**（原 `EXPERIMENT.md` 報告中誤記為 `192.168.1.2:3128`）。
-- 本機監聽端點確認為 **`http://127.0.0.1:3128`**。
+- **本機監聽**：`http://127.0.0.1:3128`
+- **上游代理**：`192.168.1.2:80`

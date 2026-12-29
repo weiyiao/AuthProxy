@@ -1,51 +1,123 @@
-# 🛠️ AutoProxy
+# 🛠️ AutoProxy (`Auth-Proxy`)
 
-專案包含代理伺服器相關工具程式 `AuthProxy.exe` 與封裝套件 `AuthProxy.zip` 之分析、維護與輔助工具庫。
+本專案為本機代理認證轉發工具 **Auth-Proxy** 的 **.NET 10 (C#)** 原始碼專案。
 
----
-
-## 📌 目錄索引 (Table of Contents)
-
-1. [專案概覽](#專案概覽)
-2. [檔案結構說明](#檔案結構說明)
-3. [開發與分析指引](#開發與分析指引)
-4. [工程規範遵循](#工程規範遵循)
+透過在本機監聽 `http://127.0.0.1:3128`，自動為所有 HTTP 與 HTTPS 連線加上 Basic 認證標頭後，轉發至企業上游代理伺服器 `192.168.1.2:80`。
 
 ---
 
-## 專案概覽
+## 📌 目錄索引
 
-- **專案名稱**：AutoProxy
-- **主要標的**：`AuthProxy.exe`、`AuthProxy.zip`
-- **主要功能**：代理伺服器認證、自動代理派送與連線中繼工具
-
----
-
-## 檔案結構說明
-
-| 檔案 / 目錄 | 說明 | 備註 |
-| :--- | :--- | :--- |
-| `AuthProxy.exe` | 主執行檔（二進位檔案） | Git LFS 追蹤列管 |
-| `AuthProxy.zip` | 壓縮封裝包或相依資源包 | Git LFS 追蹤列管 |
-| `AGENTS.md` | Antigravity 全域與專案核心開發規範 | 核心規範文件 |
-| `.agents/COMMAND_HISTORY.md` | 專案專屬終端指令稽核紀錄表 | 記錄 AI 執行之所有指令 |
-| `.agents/experiments/` | 結構化實驗、排查診斷腳本與執行日誌 | Lab Notebook SOP |
-| `.agents/scratch/` | 短期暫存除錯碎屑存放區 | 忽略版控留存 |
+1. [主要功能](#主要功能)
+2. [執行與下載](#執行與下載)
+3. [憑證設定方式](#憑證設定方式)
+4. [專案目錄結構](#專案目錄結構)
+5. [建置與發布](#建置與發布)
+6. [開發規範與版控說明](#開發規範與版控說明)
 
 ---
 
-## 開發與分析指引
+## ✨ 主要功能
 
-- 所有診斷與分析腳本皆放置於 `.agents/experiments/<Date>_<Topic>/scripts/` 實體檔案化管理。
-- 遵循 Windows PowerShell 5 開發規範，檔案採用 UTF-8 with BOM 編碼。
-- 每次實驗與分析日誌完整收錄於 `logs/` 與 `EXPERIMENT.md`。
+| 功能項目 | 說明 |
+| :--- | :--- |
+| **本機代理轉發** | 監聽 `http://127.0.0.1:3128`，將流量轉送至上游代理 `192.168.1.2:80`。 |
+| **HTTPS / HTTP 支援** | 支援 HTTPS `CONNECT` 雙向隧道，以及一般 HTTP 的定長（`Content-Length`）與分段（`Transfer-Encoding: chunked`）傳輸。 |
+| **安全憑證管理** | 支援環境變數、`credentials.json`（Windows DPAPI 加密）與**完全不回顯**的互動式密碼輸入。 |
+| **記憶體安全清理** | 產生 Base64 認證標頭與加解密過程中的敏感 byte 陣列，均透過 `CryptographicOperations.ZeroMemory` 清除。 |
+| **即時流量顯示** | 啟動時可選擇是否顯示詳細 Log；關閉時會每 150ms 更新作用中連線數與累計上傳／下載流量。 |
+| **記憶體池與防護** | 串流搬運採用 `ArrayPool<byte>.Shared`，HTTP 標頭設有 **64 KB** 讀取上限。 |
 
 ---
 
-## 工程規範遵循
+## 📥 執行與下載
 
-本專案全面遵循 [AGENTS.md](./AGENTS.md) 規範，包含：
-- 🛡️ YOLO Mode 自主推進與建置安全防護
-- 🔒 專案外系統設定與環境異動事前確認
-- 📝 三位一體實驗筆記本紀錄 SOP (Lab Notebook Mode)
-- 📊 模型用量與重設時間監控指引
+編譯好的單一執行檔**不納入 Git 版控**，請直接至 GitHub Releases 下載：
+
+- **最新版本**：[v1.0.0 - AuthProxy (win-x86)](https://github.com/weiyiao/AutoProxy/releases/tag/v1.0.0)
+- **壓縮檔**：`AuthProxy-v1.0.0-win-x86.zip`（29.3 MB，內含自包含單一執行檔 `AuthProxy.exe`）
+- **使用方式**：解壓縮後直接執行 `AuthProxy.exe`，並將需要代理的應用程式指向 `http://127.0.0.1:3128`。
+
+---
+
+## 🔐 憑證設定方式
+
+程式會依下列順序自動取得代理帳號與密碼：
+
+| 優先順序 | 來源 | 說明 |
+| :---: | :--- | :--- |
+| **1** | **環境變數** | 設定 `AUTHPROXY_USERNAME` 與 `AUTHPROXY_PASSWORD`。 |
+| **2** | **`credentials.json`** | 讀取執行檔同目錄的 `credentials.json`（優先解密 `EncryptedPassword`，向下相容舊版 `Password` 欄位）。 |
+| **3** | **互動式輸入** | 提示輸入帳號與密碼（密碼輸入**完全不顯示任何字元**，支援 Backspace 刪除）。 |
+
+### Windows DPAPI 加密儲存範例
+
+手動輸入完成後，程式會詢問是否將帳號與加密密碼儲存至 `credentials.json`（輸入 `Y`）：
+
+```json
+{
+  "Username": "your.account",
+  "EncryptedPassword": "AQAAANCMnd8BFdERjHoAwE/Cl+sBAAAA...",
+  "Password": null
+}
+```
+
+> [!IMPORTANT]
+> `EncryptedPassword` 使用 **Windows DPAPI (`CurrentUser`)** 加密，僅限**同一台電腦、同一個 Windows 帳號**可解密。
+> `credentials.json` 已加入 `.gitignore`，請勿將個人憑證提交至 Git。
+
+---
+
+## 📁 專案目錄結構
+
+```text
+AutoProxy/
+├── README.md                        # 專案總覽與使用說明（本文件）
+├── AGENTS.md                        # AI 代理人與專案開發核心規範
+├── .gitignore                       # 排除建置產物、release/、AuthProxy.exe、credentials.json 等
+├── .gitattributes                   # Git LFS 規則（*.exe、*.zip）
+└── src/
+    └── AuthProxy/                   # .NET 10 主控台專案
+        ├── README.md                # 原始碼模組說明
+        ├── AuthProxy.csproj         # 專案檔（net10.0、x86、Nullable、ProtectedData）
+        ├── Program.cs               # 程式入口：顯示標題、載入憑證、啟動伺服器
+        ├── Properties/
+        │   └── AssemblyInfo.cs      # 組件屬性設定
+        ├── Auth/
+        │   ├── CredentialConfig.cs  # credentials.json 資料模型
+        │   └── CredentialProvider.cs# 憑證載入、不回顯輸入與 DPAPI 加解密
+        ├── Proxy/
+        │   ├── ProxyServer.cs       # TCP 監聽、CONNECT 隧道與 HTTP 轉發
+        │   └── StreamCopier.cs      # ArrayPool 串流複製（定長／Chunked／進度紀錄）
+        ├── Http/
+        │   └── HttpHelper.cs        # 標頭讀取（64KB 上限）、解析與狀態驗證
+        └── Diagnostics/
+            ├── TrafficStats.cs      # 作用中連線數與上下傳流量統計
+            └── ByteCounter.cs       # 單一連線位元組計數器
+```
+
+---
+
+## ⚙️ 建置與發布
+
+### 環境需求
+
+- **.NET 10 SDK**
+
+### 常用指令
+
+```powershell
+# 1. Release 編譯
+dotnet build src/AuthProxy/AuthProxy.csproj -c Release
+
+# 2. 發布為 win-x86 自包含單一執行檔（輸出至 release/）
+dotnet publish src/AuthProxy/AuthProxy.csproj -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o release
+```
+
+---
+
+## 🛡️ 開發規範與版控說明
+
+- **不追蹤建置產物**：`bin/`、`obj/`、`publish/`、`release/` 與根目錄 `AuthProxy.exe` 皆已列入 `.gitignore`；正式執行檔統一發布至 GitHub Releases。
+- **不追蹤機密資訊**：`credentials.json` 與 `*.env` 皆已列入 `.gitignore`。
+- **開發規範**：本專案遵循 [AGENTS.md](./AGENTS.md) 中的各項工程與文件排版規範。
