@@ -9,9 +9,10 @@
 1. [前置條件：啟動 AuthProxy](#前置條件啟動-authproxy)
 2. [Windows 共用環境變數設定](#windows-共用環境變數設定)
 3. [各工具專屬設定](#各工具專屬設定)
-4. [企業 SSL 憑證檢測處理](#企業-ssl-憑證檢測處理)
-5. [連線驗證與常見排查](#連線驗證與常見排查)
-6. [相關文件](#相關文件)
+4. [Skills、Plugins 與 MCP 代理設定](#skillsplugins-與-mcp-代理設定)
+5. [企業 SSL 憑證檢測處理](#企業-ssl-憑證檢測處理)
+6. [連線驗證與常見排查](#連線驗證與常見排查)
+7. [相關文件](#相關文件)
 
 ---
 
@@ -150,6 +151,71 @@ NO_PROXY=localhost,127.0.0.1,::1
 > 設定 `sandboxProxy` 時，`address` 與 `certFile` 兩者都必須填寫，否則 CLI 會忽略整個區塊。
 
 - **Antigravity VS Code 延伸模組**：未設定環境變數時，會自動繼承 VS Code 的 `http.proxy` 與 `http.noProxy`。
+
+---
+
+## 🧩 Skills、Plugins 與 MCP 代理設定
+
+只要已設定好「Windows 共用環境變數」，大部分情況**不需要**再為 Skills、Plugins 或 MCP 另外設定 Proxy；但仍有 3 個常見情況需要留意。
+
+### 1. 各項目 Proxy 需求一覽
+
+| 項目 | 本機運作 | 安裝 / 下載 | 連外 API 時 |
+| :--- | :---: | :---: | :---: |
+| **Skills**（`SKILL.md`） | ❌ 不需要（純文字檔） | ✅ 需要（常透過 `git` / `npx`） | 視 skill 內腳本而定 |
+| **Plugins** | 視內容而定 | ✅ 需要（常透過 `git` / `npm` / 內建下載） | ✅ 若有呼叫外部服務 |
+| **MCP（`stdio` 本機行程）** | ❌ 不需要（走標準輸入輸出） | ✅ 需要（`npx` / `uvx` / `pip`） | ✅ 若 MCP 會連外網 API |
+| **MCP（遠端 `HTTP` / `SSE`）** | 依目標位址決定 | — | 外網 ✅ / 內網或本機需進 `NO_PROXY` |
+
+### 2. 需要額外設定的 3 種情況
+
+#### ① 僅設定工具專屬檔，未設定 Windows 環境變數時
+
+手動在終端機安裝 repo 或套件時，不會吃到單一 CLI 設定檔內的變數，建議另設 `git` 與 `npm`：
+
+```powershell
+# Git（安裝 repo 型 plugin / skill）
+git config --global http.proxy http://127.0.0.1:3128
+git config --global https.proxy http://127.0.0.1:3128
+
+# npm / npx（安裝 Node.js 型 MCP / skill）
+npm config set proxy http://127.0.0.1:3128
+npm config set https-proxy http://127.0.0.1:3128
+```
+
+> Python 的 `uv` / `uvx` / `pip` 只要系統有 `HTTP_PROXY` / `HTTPS_PROXY` 環境變數就會自動生效。
+
+#### ② 某些 CLI 啟動 `stdio` MCP 時未完整轉傳環境變數
+
+部分 AI 工具啟動本機 `stdio` MCP 子行程時，可能會過濾環境變數。若遇到「工具本身能連線，但 MCP 連不上外網 API 或 `npx` 下載失敗」，可在該 MCP 的 `env` 區塊明確補上：
+
+```json
+{
+  "mcpServers": {
+    "example-mcp": {
+      "command": "npx",
+      "args": ["-y", "@example/mcp-server"],
+      "env": {
+        "HTTP_PROXY": "http://127.0.0.1:3128",
+        "HTTPS_PROXY": "http://127.0.0.1:3128",
+        "http_proxy": "http://127.0.0.1:3128",
+        "https_proxy": "http://127.0.0.1:3128",
+        "NO_PROXY": "localhost,127.0.0.1,::1"
+      }
+    }
+  }
+}
+```
+
+> 若公司有 SSL 憑證檢測，也可在此 `env` 區塊一併補上 `"NODE_EXTRA_CA_CERTS": "C:\\path\\to\\corp-root-ca.pem"`。
+
+#### ③ MCP 位於本機或公司內網時（務必加入 `NO_PROXY`）
+
+若遠端 HTTP / SSE MCP 位在 `127.0.0.1`、`localhost` 或內網網域，**必須**列入 `NO_PROXY` / `no_proxy`，避免請求被誤送至 `AuthProxy` 而失敗：
+
+```powershell
+NO_PROXY=localhost,127.0.0.1,::1,.company.local
+```
 
 ---
 
