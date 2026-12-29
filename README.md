@@ -1,6 +1,6 @@
 # 🛠️ AutoProxy (`Auth-Proxy`)
 
-本專案為本機代理認證轉發工具 **Auth-Proxy** 的 **.NET 10 (C#)** 原始碼專案。
+本專案為本機代理認證轉發工具 **Auth-Proxy** 的 **.NET 11 (C# 15)** 原始碼專案。
 
 透過在本機監聽 `http://127.0.0.1:3128`，自動為所有 HTTP 與 HTTPS 連線加上 Basic 認證標頭後，轉發至企業上游代理伺服器 `192.168.1.2:80`。
 
@@ -77,9 +77,9 @@ AutoProxy/
 ├── .gitignore                       # 排除建置產物、release/、AuthProxy.exe、credentials.json 等
 ├── .gitattributes                   # Git LFS 規則（*.exe、*.zip）
 └── src/
-    └── AuthProxy/                   # .NET 10 主控台專案
+    └── AuthProxy/                   # .NET 11 主控台專案
         ├── README.md                # 原始碼模組說明
-        ├── AuthProxy.csproj         # 專案檔（net10.0、x86、Nullable、ProtectedData）
+        ├── AuthProxy.csproj         # 專案檔（net11.0、x86、Nullable、ImplicitUsings、ProtectedData）
         ├── Program.cs               # 程式入口：顯示標題、載入憑證、啟動伺服器
         ├── Properties/
         │   └── AssemblyInfo.cs      # 組件屬性設定
@@ -102,7 +102,7 @@ AutoProxy/
 
 ### 環境需求
 
-- **.NET 10 SDK**
+- **.NET 11 SDK**
 
 ### 常用指令
 
