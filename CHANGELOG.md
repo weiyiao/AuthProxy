@@ -4,6 +4,26 @@
 
 ---
 
+## [v1.3.0] - 2026-12-31
+
+### 🔄 變更 (Changed)
+- **目標平台改為 `AnyCPU`**：將 `src/AuthProxy/AuthProxy.csproj` 的 `<PlatformTarget>` 從 `x86` 改為 `AnyCPU`，正式同時支援發布原生 `win-x64` 與 `win-x86` 自包含單一執行檔。
+
+### 📚 文件更新 (Documentation)
+- 新增 `docs/upstream-proxy-auth.md`：上層 Proxy 認證機制與密碼特殊符號說明。
+- 新增 `docs/windows-ai-cli-proxy-setup.md`：Windows AI 開發工具（含 Skills、Plugins、MCP）透過 AuthProxy 設定指南。
+- 更新 `README.md` 與 `src/AuthProxy/README.md` 的 `AnyCPU` 說明、`win-x64` / `win-x86` 發布指令與 `v1.3.0` 下載連結。
+
+### 📦 發布檔案
+- **`win-x64`（原生 64 位元）**：`AuthProxy-v1.3.0-win-x64.zip`（`34 MB`）
+  - SHA-256 (ZIP)：`D98604814170D286EA35F47427106B66724E0DC9C51052F6241AED62503205D3`
+  - SHA-256 (`AuthProxy.exe`)：`56931240C4EF4B484AA5EC19E44D48FED2FE49F9AFA92A7E247712E56DB2B62D`
+- **`win-x86`（32 位元）**：`AuthProxy-v1.3.0-win-x86.zip`（`31.69 MB`）
+  - SHA-256 (ZIP)：`27FD8124879DDAE1E3E1FB6C3827E45FEF9D94D2F81682FD139FDF5807282C7D`
+  - SHA-256 (`AuthProxy.exe`)：`8532590C72876947BD2AC373429BCE38C7436F6ACFE0ED8394DDFD4D8F49C0FF`
+
+---
+
 ## [v1.2.0] - 2026-12-29
 
 ### ✨ 新增功能 (Added)
