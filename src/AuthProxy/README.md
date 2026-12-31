@@ -8,7 +8,7 @@
 
 | 檔案 | 職責說明 |
 | :--- | :--- |
-| `AuthProxy.csproj` | 專案檔（`net11.0`、`PlatformTarget=x86`、`Nullable=enable`、`ImplicitUsings=enable`、`LangVersion=15.0`），相依 `System.Security.Cryptography.ProtectedData`。 |
+| `AuthProxy.csproj` | 專案檔（`net11.0`、`PlatformTarget=AnyCPU`、`Nullable=enable`、`ImplicitUsings=enable`、`LangVersion=15.0`），相依 `System.Security.Cryptography.ProtectedData`。 |
 | `Program.cs` | 程式入口：定義監聽位址（`127.0.0.1:3128`）與上游代理（`192.168.1.2:80`）、載入憑證並啟動 `ProxyServer`。 |
 | `Properties/AssemblyInfo.cs` | 組件名稱與版本屬性。 |
 | `Auth/CredentialConfig.cs` | `credentials.json` 模型（`Username`、`EncryptedPassword`、舊版相容 `Password`）。 |
@@ -27,7 +27,8 @@
 # Release 編譯
 dotnet build -c Release
 
-# 發布為 win-x86 自包含單一執行檔（輸出至根目錄 release/）
+# 發布為自包含單一執行檔（可依目標架構選擇 win-x64 或 win-x86，輸出至根目錄 release/）
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o ..\..\release
 dotnet publish -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o ..\..\release
 ```
 

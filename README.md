@@ -127,7 +127,7 @@ AuthProxy/
 └── src/
     └── AuthProxy/                   # .NET 11 主控台專案
         ├── README.md                # 原始碼模組說明
-        ├── AuthProxy.csproj         # 專案檔（net11.0、x86、Nullable、ImplicitUsings、ProtectedData）
+        ├── AuthProxy.csproj         # 專案檔（net11.0、AnyCPU、Nullable、ImplicitUsings、ProtectedData）
         ├── Program.cs               # 程式入口：顯示標題、載入憑證、啟動伺服器
         ├── Properties/
         │   └── AssemblyInfo.cs      # 組件屬性設定
@@ -158,7 +158,8 @@ AuthProxy/
 # 1. Release 編譯
 dotnet build src/AuthProxy/AuthProxy.csproj -c Release
 
-# 2. 發布為 win-x86 自包含單一執行檔（輸出至 release/）
+# 2. 發布為自包含單一執行檔（可依目標架構選擇 win-x64 或 win-x86，輸出至 release/）
+dotnet publish src/AuthProxy/AuthProxy.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o release
 dotnet publish src/AuthProxy/AuthProxy.csproj -c Release -r win-x86 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o release
 ```
 
